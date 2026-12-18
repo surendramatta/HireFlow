@@ -5,6 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import { COMPANY_BOARDS } from "./server/companyBoards";
 import { fetchGreenhouse, fetchLever, fetchAshby, StandardJobListing } from "./server/jobSources";
+import { createRateLimiter, rateLimitByUser, requireFirebaseUser } from "./server/auth";
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
@@ -13,6 +14,14 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 
 app.use(express.json({ limit: "10mb" }));
+
+// Every AI and job-search endpoint requires a signed-in Firebase user and is
+// rate limited per user. Health checks stay public.
+const protectedApiLimiter = createRateLimiter(
+  Number(process.env.API_RATE_LIMIT_PER_MINUTE || 30),
+  60_000
+);
+app.use(["/api/ai", "/api/jobs"], requireFirebaseUser(), rateLimitByUser(protectedApiLimiter));
 
 // Initialize Gemini client lazily/safely
 function getGeminiClient() {

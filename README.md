@@ -58,8 +58,10 @@ CI runs submission-policy tests, type checking, a production build, dependency a
 
 ## Boundaries and next steps
 
-- The Express AI endpoints still need server-side authorization and rate limiting before public hosting. Firebase client login alone does not protect these endpoints.
-- Firebase rules currently allow signed-in users to modify shared job listings; review that trust model before inviting untrusted users.
+- The Express AI and job-search endpoints (`/api/ai/*`, `/api/jobs/*`) verify Firebase ID tokens on the server and are rate limited per user (`API_RATE_LIMIT_PER_MINUTE`, default 30). They fail closed when `VITE_FIREBASE_PROJECT_ID` is missing.
+- Shared job listings are create-only in [firestore.rules](firestore.rules): signed-in users can add a listing with bounded fields but cannot edit or delete one. Deploy the rules to your project before relying on them.
+- Anonymous Firebase sign-in produces valid tokens, so anonymous users can call the protected endpoints. Disable anonymous sign-in in Firebase if you do not want that.
+- The rate limiter is in-process memory. Run one server instance, or move the counter to a shared store before scaling out.
 - Generated browser scripts and bookmarklets are assistance tools, not verified employer integrations.
 - Provider quotas, Firebase configuration and real sign-in/submission flows must be tested in your environment.
 - AI output can be wrong. Verify names, dates, experience, eligibility answers and every claim before using it.
