@@ -54,12 +54,36 @@ NODE_ENV=production npm start
 
 The server binds to localhost by default. `HOST` and `PORT` are configurable.
 
-CI runs submission-policy tests, type checking, a production build, dependency auditing and common-credential-pattern scanning. Use the npm lockfile for this supported workflow; the historical Bun lockfile is not the CI source of truth.
+CI runs submission-policy tests, type checking, a production build, dependency auditing and common-credential-pattern scanning. Dependencies are pinned in `package-lock.json`; install with `npm ci`.
+
+## API
+
+All endpoints are served by the Express server. Every endpoint except `/api/health` requires a signed-in Firebase user (`Authorization: Bearer <Firebase ID token>`) and is rate limited per user. Requests without a valid token receive `401`; excess requests receive `429`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Liveness check (public) |
+| POST | `/api/jobs/search` | Search public Greenhouse, Lever and Ashby job boards by query, location and remote preference |
+| POST | `/api/ai/search-real-jobs` | Same board search, with platform and skill filters, used by the Job Search screen |
+| POST | `/api/ai/parse-resume-file` | Extract structured resume data from an uploaded file |
+| POST | `/api/ai/analyze-resume` | Score a resume (ATS, impact, brevity) and list missing keywords and strengths |
+| POST | `/api/ai/tailor-resume` | Rewrite resume content for a specific role |
+| POST | `/api/ai/generate-cover-letter` | Draft a cover letter for a role |
+| POST | `/api/ai/answer-screening-questions` | Draft answers to application screening questions |
+| POST | `/api/ai/generate-outreach` | Draft recruiter or hiring-manager outreach messages |
+| POST | `/api/ai/mock-interview-question` | Generate interview questions for a role |
+| POST | `/api/ai/evaluate-interview-answer` | Critique a practice interview answer |
+| POST | `/api/ai/parse-job-url` | Extract job details from a posting URL or pasted text |
+| POST | `/api/ai/generate-playwright-script` | Generate a browser-automation script for a supported job form |
+
+When `GEMINI_API_KEY` is not set, or the model is unavailable or over quota, the AI routes return heuristic results instead of failing. Treat heuristic output as a draft to review.
 
 ## Boundaries and next steps
 
-- The Express AI endpoints still need server-side authorization and rate limiting before public hosting. Firebase client login alone does not protect these endpoints.
-- Firebase rules currently allow signed-in users to modify shared job listings; review that trust model before inviting untrusted users.
+- The Express AI and job-search endpoints (`/api/ai/*`, `/api/jobs/*`) verify Firebase ID tokens on the server and are rate limited per user (`API_RATE_LIMIT_PER_MINUTE`, default 30). They fail closed when `VITE_FIREBASE_PROJECT_ID` is missing.
+- Shared job listings are create-only in [firestore.rules](firestore.rules): signed-in users can add a listing with bounded fields but cannot edit or delete one. Deploy the rules to your project before relying on them.
+- Anonymous Firebase sign-in produces valid tokens, so anonymous users can call the protected endpoints. Disable anonymous sign-in in Firebase if you do not want that.
+- The rate limiter is in-process memory. Run one server instance, or move the counter to a shared store before scaling out.
 - Generated browser scripts and bookmarklets are assistance tools, not verified employer integrations.
 - Provider quotas, Firebase configuration and real sign-in/submission flows must be tested in your environment.
 - AI output can be wrong. Verify names, dates, experience, eligibility answers and every claim before using it.
@@ -70,4 +94,6 @@ See [SECURITY.md](SECURITY.md). A Firebase web API key is public configuration, 
 
 [Kite](https://github.com/surendramatta/kite-job-agent) · [JobFlow](https://github.com/surendramatta/jobflow)
 
-A prepared [GitHub profile README](docs/GITHUB_PROFILE_README.md) is included for the profile repository.
+## License
+
+MIT. See [LICENSE](LICENSE).

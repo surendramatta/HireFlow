@@ -16,13 +16,23 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Jobs Collection (Real listings feed)
+    // Jobs Collection (shared listings feed)
     match /jobs/{jobId} {
-      // Anyone can read jobs
+      // Anyone can read listings
       allow read: if true;
-      // Authenticated users can post or update job listings
-      allow create, update: if isSignedIn();
-      allow delete: if false;
+      // Signed-in users may add a listing with bounded, well-typed fields.
+      // Listings are append-only: nobody can rewrite or delete a shared listing.
+      allow create: if isSignedIn()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.company is string
+        && request.resource.data.company.size() > 0
+        && request.resource.data.company.size() <= 200
+        && request.resource.data.applyUrl is string
+        && request.resource.data.applyUrl.size() <= 2000
+        && (!('description' in request.resource.data) || (request.resource.data.description is string && request.resource.data.description.size() <= 50000));
+      allow update, delete: if false;
     }
 
     // User Documents & Private Sub-collections

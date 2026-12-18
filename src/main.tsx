@@ -1,10 +1,13 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { firebaseConfigured } from './lib/firebase-config';
+import { installApiAuth } from './lib/apiAuth';
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import "./index.css";
 
 const App = lazy(() => import('./App.tsx'));
+
+if (firebaseConfigured) installApiAuth();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
